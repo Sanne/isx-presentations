@@ -7,13 +7,13 @@
 // on what the request names.
 //  Maven Central (incus-spawn #792): the request names a coordinate, not
 //  the bytes, so every hit asks upstream for its checksum (one HEAD).
-//   1. metadata, SNAPSHOTs, private repositories: never cached
+//   1. metadata, SNAPSHOTs: never cached (a private repository is cached per credential, every hit confirmed with it)
 //   2. a release jar, first time: stored only if it matches upstream's checksum
 //   3. the same jar again: one HEAD confirms the checksum, served from disk
 //   4. upstream changed or withdrew it: evicted, fetched fresh
 //   5. upstream unreachable: served unconfirmed, and only then
 //  OCI registries (MitmProxy: blobs by digest): the request names the bytes.
-//   6. manifests, tags, tokens: never cached; a blob by sha256 digest: verified
+//   6. tags, tokens: never cached; manifests by digest, each hit confirmed with the caller's token; a blob by sha256 digest: verified
 //      against the digest on store, then served from disk with nothing to ask
 // Static renders show every row. The newest rows' wires march.
 import { computed } from 'vue'
@@ -32,13 +32,13 @@ type Row = {
 }
 const rows: Row[] = [
   { step: 1, group: 'Maven Central', groupSub: 'the request names a coordinate, not the bytes: so every hit asks',
-    req: 'metadata · -SNAPSHOT', sub: 'private repositories', up: 'through', serve: 'upstream', cache: 'none', l1: 'never cached:', l2: 'it can change, or it isn\'t public', noteKind: 'muted' },
+    req: 'metadata · -SNAPSHOT', sub: 'public repositories', up: 'through', serve: 'upstream', cache: 'none', l1: 'never cached:', l2: 'it can change', noteKind: 'muted' },
   { step: 2, req: 'lib-1.2.jar', sub: 'first time', up: 'get', serve: 'upstream', cache: 'store', l1: 'downloaded once; stored only if the bytes', l2: 'match the checksum upstream sent with them', noteKind: 'accent' },
   { step: 3, req: 'lib-1.2.jar', sub: 'again', up: 'head', serve: 'cache', cache: 'ok', l1: 'one HEAD confirms the checksum,', l2: 'and the download never travels twice', noteKind: 'accent' },
   { step: 4, req: 'lib-1.2.jar', sub: 'but Central changed or withdrew it', up: 'head', serve: 'upstream', cache: 'evict', l1: 'checksum differs: evicted, fetched fresh.', l2: 'A stale copy is never served', noteKind: 'accent' },
   { step: 5, req: 'lib-1.2.jar', sub: 'Central unreachable', up: 'none', serve: 'cache-warn', cache: 'warn', l1: 'served unconfirmed,', l2: 'and only while upstream can\'t be reached', noteKind: 'warn' },
   { step: 6, group: 'OCI registries', groupSub: 'Docker Hub, GHCR, Quay: the request names the bytes, so a hit has nothing to ask',
-    req: 'manifests · tags · tokens', up: 'through', serve: 'upstream', cache: 'none', l1: 'never cached:', l2: 'a tag can move', noteKind: 'muted' },
+    req: 'tags · tokens', up: 'through', serve: 'upstream', cache: 'none', l1: 'never cached:', l2: 'a tag can move', noteKind: 'muted' },
   { step: 6, req: 'blobs/sha256:3f2a91c…', sub: 'a layer, by its digest', up: 'get', serve: 'cache', cache: 'ok', l1: 'stored only if the bytes hash to the digest;', l2: 'then served from disk: the name is the checksum', noteKind: 'accent' },
 ]
 const ROW = 43, GROUP = 30
@@ -51,7 +51,7 @@ const newest = (r: Row) => live.value && $clicks.value === r.step
 
 <template>
   <svg class="cf" :viewBox="`0 0 1160 ${height}`" role="img"
-       aria-label="Requests through the proxy's cache, by protocol. Maven Central: metadata and SNAPSHOTs are never cached; a release jar is stored on first download only if it matches upstream's checksum; a repeat request confirms the checksum with one HEAD and serves the stored copy; a changed or withdrawn artifact is evicted and fetched fresh; when Central is unreachable the copy is served unconfirmed. OCI registries: manifests and tags are never cached; a blob requested by digest is verified against it on store, then served from disk with nothing to ask.">
+       aria-label="Requests through the proxy's cache, by protocol. Maven Central: metadata and SNAPSHOTs are never cached; a release jar is stored on first download only if it matches upstream's checksum; a repeat request confirms the checksum with one HEAD and serves the stored copy; a changed or withdrawn artifact is evicted and fetched fresh; when Central is unreachable the copy is served unconfirmed. OCI registries: tags are never cached, a manifest is kept by digest and every hit confirmed with the caller's own token; a blob requested by digest is verified against it on store, then served from disk with nothing to ask.">
     <text class="head" x="297" y="-8" text-anchor="middle">agent-1</text>
     <text class="head" x="500" y="-8" text-anchor="middle">proxy · cache</text>
     <text class="head" x="715" y="-8" text-anchor="middle">upstream</text>

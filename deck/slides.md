@@ -562,7 +562,7 @@ The whole picture at once, as the bridge from what to how: each part answers a p
 
 <div class="cards three equal mt-4 modules">
   <div class="card"><h4><span class="kw">isx</span> · cli</h4><p>Quarkus, with <a href="https://github.com/aeshell/aesh">Aesh</a> for the commands and <a href="https://tamboui.dev/">Tamboui</a> for the TUI, on Panama. The Incus REST client, the git remote helper, <span class="kw">isx mcp</span>.</p><div class="tune"><b>short-lived:</b> serial GC · MaxRAM 512m · 2 CPUs · -O3 + PGO</div></div>
-  <div class="card"><h4>common</h4><p>Not a Quarkus app: a Jandex index, so both apps discover its CDI beans. Templates, tools, accounts, configuration, all read with jjq.</p><div class="tune"><b>no binary:</b> compiled into both, tuned by each</div></div>
+  <div class="card"><h4>common</h4><p>Not a Quarkus app: a Jandex index makes Quarkus register its classes. Without it, native binds every Claude account type to null; JVM tests pass. Templates, tools, accounts, configuration, all read with jjq.</p><div class="tune"><b>no binary:</b> compiled into both, tuned by each</div></div>
   <div class="card"><h4><span class="kw">isx-proxy</span></h4><p>Quarkus and Vert.x 5 on Netty 4.2: the MITM TLS proxy, the credential proofs, the caches. A service: systemd on Linux, launchd on macOS.</p><div class="tune"><b>long-running:</b> G1 GC · MaxRAM 256m · 4 CPUs · -O3 + PGO</div></div>
 </div>
 
@@ -576,7 +576,7 @@ The whole picture at once, as the bridge from what to how: each part answers a p
 Replaces the old "Built on" slide: the same thanks, now attached to what each part does. Sources: the three poms (cli: quarkus-arc, aesh, tamboui-panama-backend; proxy: quarkus-arc, quarkus-vertx; common: quarkus-core, Jandex plugin) and design/native-image.md "Module Structure".
 The point of the slide: separate binaries let each be tuned for how it runs. The CLI lives for milliseconds, so serial GC and a small heap; the proxy runs for days under load, so G1. One binary would have to pick one GC, one heap size and one set of dependencies for both. If asked about macOS: the proxy uses serial GC there too (proxy/pom.xml; the linux-g1 profile switches Linux to G1): G1 was measured on Apple Silicon and bought nothing (118 req/s either way on the Maven load) while costing 9 MB of binary and 5.4 MB of idle RSS (#1140); it also needs Oracle GraalVM, which Homebrew's GraalVM CE lacks. Both -O3 with PGO in release builds (later slide). MaxRAM and ActiveProcessorCount are fixed at build time (-R:), from each module's application.properties.
 The -march story (design/native-image.md, "Native image CPU baseline"): GraalVM's x86-64-v3 default has no AES-NI or CLMUL, so AES-GCM ran in software: a cached Maven artifact served at 73 MB/s with the default, 960 MB/s with haswell (x86-64-v4 is a trap: AVX-512, still no AES). On Apple Silicon, armv8.1-a+aes took the proxy from 118 to about 1,000 req/s (#1144). -H:RuntimeCheckedCPUFeatures doesn't cover the crypto intrinsics, and aarch64 has no runtime dispatch at all: it's -march or nothing.
-Quarkus 4.0.0.Beta3, GraalVM 25, Java 25.
+Quarkus 4.0.1, GraalVM 25, Java 25. (The port was done on the betas and the release candidate; main has been on 4.0.1 since 2026-11-27.)
 Say thank you here: isx exists because the Incus, Quarkus, GraalVM, Tamboui and Aesh communities built the hard parts.
 -->
 
@@ -605,11 +605,11 @@ clicks: 3
 
 <Arch platform="macos" class="mt-1 arch-fit" />
 
-<p class="note pin">Our own appliance: Alpine, a kernel built from kernel.org with every driver built in and no initrd, and an <span class="kw">incusd</span> rebuilt with an upstream fix. The same kernel version as the Linux VMs: 7.3.3.</p>
+<p class="note pin">Our own appliance: Alpine, a kernel built from kernel.org with every driver built in and no initrd, and an <span class="kw">incusd</span> rebuilt with an upstream fix. The same kernel version as the Linux VMs: 7.3.8.</p>
 
 <!--
-isx provisions a small Linux appliance: Alpine, a custom kernel with every driver built in, no initrd, no SSH, started by vfkit on Apple's Virtualization framework. The footer, if asked: the kernel is built from vanilla kernel.org source (appliance/kernel/build-kernel.sh), about 5 MB gzipped to download; incusd is rebuilt from Alpine's own Incus release plus one upstream commit (lxc/incus@2cb2549: a client that sent fewer than 8 bytes could stall every API request behind it, #1313). Appliance and VM kernel both at 7.3.3 in v0.5.0.
-Click 1: the CLI reaches Incus through a vsock tunnel (vm.incus.sock → virtio-vsock → socat → Incus). Why vsock: corporate VPN clients (e.g. Cisco AnyConnect) install socket filters that block unsigned binaries from TCP to the VM subnet; AF_VSOCK isn't TCP.
+isx provisions a small Linux appliance: Alpine, a custom kernel with every driver built in, no initrd, no SSH, started by isx-vm, isx's own launcher on Apple's Virtualization framework. The footer, if asked: the kernel is built from vanilla kernel.org source (appliance/kernel/build-kernel.sh), about 5 MB gzipped to download; incusd is rebuilt from Alpine's own Incus release plus one upstream commit (lxc/incus@2cb2549: a client that sent fewer than 8 bytes could stall every API request behind it, #1313). Appliance and VM kernel both at 7.3.8 on main.
+Click 1: the CLI reaches Incus through a vsock tunnel (vm.incus.sock → virtio-vsock → isx's vsock forwarder → Incus). Why vsock: corporate VPN clients (e.g. Cisco AnyConnect) install socket filters that block unsigned binaries from TCP to the VM subnet; AF_VSOCK isn't TCP.
 Click 2: the proxy runs on the Mac (launchd); the VM DNATs port 443 from the bridge to the Mac's :18443.
 Click 3: a second vsock channel reaches isx-agent, a tiny shell agent that only accepts a fixed list of verbs (ping, version, socat-count, sshd-status, forwarder-restart, shutdown, btrfs-usage, btrfs-status, btrfs-rescan, btrfs-orphan-delete), never arbitrary commands. Three users: the automatic recovery in VmManager.recoverReachability() and isx doctor both compare host-side fds with the in-VM socat count to find a wedged forwarder and restart it, even when the Incus channel is stuck; and because the btrfs pool lives inside the VM, the TUI's pool-usage figures come through its btrfs-usage verb (on Linux the same read is a scoped sudoers rule instead).
 Sources: DESIGN.md (Incus Daemon Connection, macOS vsock robustness), appliance/DESIGN.md (Boot Backends, First-Boot Initialization, Control agent).
@@ -669,8 +669,8 @@ clicks: 6
 <!--
 The answer to the dilemma, as a story of how the design got here. Start with what a cache must never touch (row 1: anything that can change, and anything private, since the cache is shared by every machine). Then the obvious half (row 2): download once, but keep the copy only if the bytes match the checksum upstream sent with them; with no checksum, serve but don't store. Then the part that makes it safe (row 3): a hit doesn't trust the disk, it asks Central "is this still what you'd send?" with one HEAD and compares checksums; only a match serves the stored copy. Row 4 is why that matters: a republished or withdrawn artifact is evicted on the spot and fetched fresh, whichever build tool asks. Row 5 is the honest edge: with Central unreachable, the copy is served unconfirmed, and only then, with a 30-second backoff so a dead network doesn't cost a timeout per request.
 The efficiency claim, stated carefully: what's saved is the download, not the round trip; a hit still costs one HEAD. For Maven 3.9+ that HEAD replaces the .sha1 request the client would have made anyway. Don't quote the old ~2.8 ms vs ~177 ms figures (docs/PERFORMANCE-NOTES.md, 2026-08-28): they predate the HEAD per hit and the bench notes say they're not comparable any more.
-Then the second group, one click: OCI registries work the other way round. A layer is requested by its sha256 digest, so the name is the checksum: the proxy verifies the bytes against it before storing (MitmProxy, BLOB_DIGEST_PATTERN / finalizeCacheFile) and a hit is served from disk with nothing to ask; manifests, tags and auth tokens are relayed, never cached, because a tag can move. That's the contrast to say out loud: Maven names a coordinate, OCI names the bytes; the rule is the same, the check follows the protocol. Gradle (Plugin Portal, distributions) is Maven-like but has no checksum header, so a hit re-fetches the .sha1/.sha256 sidecar instead of a HEAD.
-Source: incus-spawn PR #792 (fixes #555, merged 2026-09-26, in v0.5.0), its DESIGN.md section "Maven/Gradle cache integrity"; OCI: proxy/MitmProxy.java (unchanged by #792). Scope: Maven Central, the Gradle Plugin Portal and Gradle distributions, and npm; other domains are never cached. npm tarballs follow the same rule (#787, in v0.5.0): a tarball is checked against the registry's dist.integrity (SHA-512) on store, and a version withdrawn upstream stops being served.
+Then the second group, one click: OCI registries work the other way round. A layer is requested by its sha256 digest, so the name is the checksum: the proxy verifies the bytes against it before storing (MitmProxy, BLOB_DIGEST_PATTERN / finalizeCacheFile) and a hit is served from disk with nothing to ask; manifests are cached by digest, and every hit is confirmed with a HEAD carrying the caller's own token (#2306); tags and auth tokens are relayed, never cached, because a tag can move. That's the contrast to say out loud: Maven names a coordinate, OCI names the bytes; the rule is the same, the check follows the protocol. Gradle (Plugin Portal, distributions) is Maven-like but has no checksum header, so a hit re-fetches the .sha1/.sha256 sidecar instead of a HEAD.
+Source: incus-spawn PR #792 (fixes #555, merged 2026-09-26, in v0.5.0), its DESIGN.md section "Maven/Gradle cache integrity"; OCI: proxy/MitmProxy.java (unchanged by #792). Scope: Maven Central, the Gradle Plugin Portal and Gradle distributions, any repository declared under maven-repositories: in config.yaml (#2312; a private one is cached per credential and every hit confirmed with it), OCI manifests and blobs, and npm; other domains are never cached. npm tarballs follow the same rule (#787, in v0.5.0): a tarball is checked against the registry's dist.integrity (SHA-512) on store, and a version withdrawn upstream stops being served.
 -->
 
 ---
@@ -701,7 +701,7 @@ The exception on the slide: switching between Claude auth modes (Pro/Max, API ke
 
 ## Porting to Quarkus 4: <span class="accent">what we learned</span>
 
-<p class="lead">Quarkus 3.40 → 4.0.0.Beta3, which means Vert.x 4.5 → 5.2 and Netty 4.1 → 4.2. We tried it on isx before it ships.</p>
+<p class="lead">Quarkus 3.40 → 4.0.0 final (now 4.0.1), which means Vert.x 4.5 → 5.2 and Netty 4.1 → 4.2. We ported isx through the betas and the release candidate.</p>
 
 <div class="cards three equal mt-4">
   <div class="card"><h4>What changed</h4><p>Only the proxy: 31 files. The CLI and common compiled as they were. WebSocket upgrades move to a handshake handler that must <span class="kw">accept()</span> or <span class="kw">reject()</span>; <span class="kw">getHost()</span> becomes <span class="kw">authority()</span>.</p></div>
@@ -816,7 +816,7 @@ Then isx init; add github.com/Sanne/incus-spawn-templates to searchPaths in ~/.c
 The screenshot is public/isx-run.jpg, taken from the live site on 2026-11-09; retake it if the homepage changes before the show.
 Earlier notes: tpl-quarkus is the community template in github.com/Sanne/incus-spawn-templates (images/quarkus.yaml): parent tpl-mydev, podman, graalvm, mvnd and Claude Code, cloning quarkus and quarkus-quickstarts, primed with a breadth-first mvnd install. To use it: add that checkout under searchPaths: in ~/.config/incus-spawn/config.yaml. The built-in tpl-dev and tpl-java are deprecated in v0.5.0 (#1195); the same definitions live in that repository.
 Commands from the isx README (Quick Start), v0.5.0. On RHEL 9 the copr plugin is 'dnf-command(copr)'. JBang needs both apps, and jbang must stay on the PATH. Intel Macs: v0.4.2 was the last release built for them. Debian/Ubuntu updates come with apt upgrade; Fedora with dnf. Plain isx, with no arguments, opens the TUI. On macOS, isx runs its own small Linux VM: no Docker Desktop. Full instructions at isx.run.
-isx init: Per the isx README: on Linux, isx init installs Incus through your package manager and creates a btrfs pool if needed; on macOS it provisions the vfkit VM. It prompts for the credentials the proxy will inject, and can install the proxy as a systemd user service (launchd on macOS). The real keys stay in ~/.config/incus-spawn/ on the host.
+isx init: Per the isx README: on Linux, isx init installs Incus through your package manager and creates a btrfs pool if needed; on macOS it provisions the isx-vm VM. It prompts for the credentials the proxy will inject, and can install the proxy as a systemd user service (launchd on macOS). The real keys stay in ~/.config/incus-spawn/ on the host.
 -->
 
 ---
@@ -900,7 +900,7 @@ class: divider
   <div class="card"><h4>An isx machine</h4><p>A full distribution with its own init, where nested containers and profilers just work. It shares the host kernel, so it's cheap enough to branch one per task.</p></div>
 </div>
 
-<p class="note pin">Containers share the host kernel. For code you believe is malicious, build the template as a VM on Linux: <span class="kw">isx build tpl-java --type vm</span>. Full comparison: backup slides.</p>
+<p class="note pin">Containers share the host kernel. For code you believe is malicious, build the template as a VM on Linux: <span class="kw">isx build tpl-quarkus --type vm</span>. Full comparison: backup slides.</p>
 
 <!--
 The two comparison tables are in the backup section at the end, for questions.

@@ -25,9 +25,9 @@ const linuxBoxes: Box[] = [
 ]
 const macBoxes: Box[] = [
   { x: 30, y: 60, w: 230, h: 66, title: 'isx', sub: ['TUI and CLI'] },
-  { x: 30, y: 160, w: 230, h: 76, title: 'vfkit', sub: ['Apple Virtualization', 'framework'] },
+  { x: 30, y: 160, w: 230, h: 76, title: 'isx-vm', sub: ['Apple Virtualization', 'framework'] },
   { x: 30, y: 318, w: 230, h: 104, title: 'isx-proxy', sub: ['launchd service', 'holds the credentials'], kind: 'proxy' },
-  { x: 350, y: 112, w: 210, h: 60, title: 'socat', sub: ['vsock :8443 → Incus'] },
+  { x: 350, y: 112, w: 210, h: 60, title: 'vsock forwarder', sub: [':8443 → Incus'] },
   { x: 350, y: 188, w: 210, h: 60, title: 'isx-agent', sub: ['vsock :1025 · fixed verbs'] },
   { x: 590, y: 112, w: 200, h: 60, title: 'Incus daemon', sub: ['incusd'] },
   { x: 350, y: 330, w: 760, h: 56, title: 'incusbr0 bridge', sub: ['dnsmasq overrides · DNAT :443 → the Mac, :18443'], kind: 'bridge' },
@@ -71,7 +71,7 @@ const paths = computed(() => mac.value ? [
 <template>
   <svg class="arch" viewBox="0 0 1160 520" role="img"
        :aria-label="mac
-         ? 'On macOS, isx runs Incus inside an appliance VM started by vfkit. The CLI reaches Incus over vsock through socat; containers reach the proxy on the Mac through a DNAT rule; a separate vsock channel reaches a small in-VM agent with a fixed set of verbs.'
+         ? 'On macOS, isx runs Incus inside an appliance VM started by isx-vm. The CLI reaches Incus over vsock through the vsock forwarder; containers reach the proxy on the Mac through a DNAT rule; a separate vsock channel reaches a small in-VM agent with a fixed set of verbs.'
          : 'On Linux, isx talks to the Incus daemon over its unix socket; machines live on a btrfs pool; their HTTPS traffic is redirected from the bridge to isx-proxy, which adds credentials; git reaches a machine through Incus exec over a WebSocket.'">
     <rect class="host" x="1" y="1" width="1158" height="440" rx="14" />
     <text class="host-lbl" x="24" y="34">{{ mac ? 'your Mac' : 'your Linux machine' }}</text>
