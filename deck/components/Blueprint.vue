@@ -72,8 +72,8 @@ const machines = [
         <path v-for="m in machines" :key="m.name" class="wire" :d="`M${m.x + 60} 236 L ${m.x + 60} 262 L 380 262 L 380 300`" />
         <rect class="proxy" x="250" y="300" width="292" height="110" rx="10" />
         <text class="lbl" x="266" y="326">isx proxy</text>
-        <rect class="chip" x="266" y="340" width="112" height="26" rx="5" />
-        <text class="chip-t mid" x="322" y="358">cache · asks first</text>
+        <rect class="chip" x="266" y="340" width="136" height="26" rx="5" />
+        <text class="chip-t mid" x="334" y="358">cache · asks first</text>
         <path class="wire out" d="M542 336 L 596 336" />
         <rect class="net" x="596" y="300" width="84" height="72" rx="8" />
         <text class="lbl mid" x="638" y="330">the</text>
@@ -83,8 +83,8 @@ const machines = [
       <!-- keys: from your side into the proxy, never into a machine -->
       <g class="part" :class="{ on: lit(4), fresh: fresh(4) }">
         <path class="wire key" d="M182 183 C 216 183, 216 330, 250 330" />
-        <rect class="chip key" x="388" y="340" width="138" height="26" rx="5" />
-        <text class="chip-t mid key" x="457" y="358">keys · added going out</text>
+        <rect class="chip key" x="410" y="340" width="122" height="26" rx="5" />
+        <text class="chip-t mid key" x="471" y="358">keys · added out</text>
       </g>
 
       <!-- identity: it speaks as its own account -->
