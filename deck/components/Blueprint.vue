@@ -56,7 +56,7 @@ const machines = [
         <rect class="pool" x="232" y="40" width="442" height="212" rx="12" />
         <text class="pool-lbl" x="246" y="60">isx · copy-on-write pool</text>
         <rect class="tpl" x="300" y="72" width="306" height="40" rx="8" />
-        <text class="lbl mid" x="453" y="98">tpl-java · the template</text>
+        <text class="lbl mid" x="453" y="98">tpl-quarkus · the template</text>
         <path v-for="m in machines.filter(m => m.k === 2)" :key="m.name" class="link" :d="`M453 112 C 453 130, ${m.x + 60} 130, ${m.x + 60} 150`" />
         <path class="link" d="M453 112 C 453 130, 310 130, 310 150" />
       </g>
